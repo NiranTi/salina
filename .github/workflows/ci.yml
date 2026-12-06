@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      APP_DIR: ${{ github.workspace }}/laravel-app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, xml, curl, zip, sqlite3, pdo_sqlite
+          tools: composer:v2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Bangun proyek Laravel + pasang kode backend
+        run: |
+          composer create-project laravel/laravel "$APP_DIR" --prefer-dist --no-interaction
+          cd "$APP_DIR"
+          php artisan install:api --no-interaction
+          for d in app config database routes tests; do cp -R "$GITHUB_WORKSPACE/$d/." "./$d/"; done
+          sed -i 's/^APP_TIMEZONE=.*//' .env
+          printf '\nAPP_TIMEZONE=Asia/Jakarta\nAPP_LOCALE=id\n' >> .env
+          php artisan migrate:fresh --seed --force
+
+      - name: Unit + Feature test (PHPUnit)
+        working-directory: ${{ env.APP_DIR }}
+        run: php artisan test --log-junit="$GITHUB_WORKSPACE/phpunit-junit.xml"
+
+      - name: Jalankan server
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          nohup php artisan serve --host=127.0.0.1 --port=8000 > "$GITHUB_WORKSPACE/server.log" 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/up > /dev/null && break; sleep 1; done
+          curl -sf http://127.0.0.1:8000/up
+
+      - name: API test (Postman collection via Newman)
+        run: |
+          npx --yes newman run postman/Salina.postman_collection.json \
+            -e postman/Salina.postman_environment.json \
+            --reporters cli,junit --reporter-junit-export newman-junit.xml
+
+      - name: API test (Playwright)
+        working-directory: e2e
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright test
+
+      - name: Simpan laporan
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: laporan-test
+          path: |
+            phpunit-junit.xml
+            newman-junit.xml
+            e2e/playwright-report
+            e2e/results
+            server.log

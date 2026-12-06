@@ -1,0 +1,207 @@
+<testsuites id="" name="" tests="25" failures="1" skipped="14" errors="0" time="6.1918820000000006">
+<testsuite name="api.spec.js" timestamp="2026-12-06T04:58:48.254Z" hostname="" tests="25" failures="1" skipped="14" time="4.868" errors="0">
+<testcase name="A. Pasien (publik) › API-01 daftar layanan tampil" classname="api.spec.js" time="0.62">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+</testcase>
+<testcase name="A. Pasien (publik) › API-02 tanggal tersedia" classname="api.spec.js" time="0.298">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+</testcase>
+<testcase name="A. Pasien (publik) › API-03 dokter pada tanggal" classname="api.spec.js" time="0.299">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+</testcase>
+<testcase name="A. Pasien (publik) › API-04 slot jam kunjungan" classname="api.spec.js" time="0.45">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+</testcase>
+<testcase name="A. Pasien (publik) › API-05 daftar pasien baru berhasil" classname="api.spec.js" time="0.337">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+</testcase>
+<testcase name="A. Pasien (publik) › API-06 data kosong ditolak 422" classname="api.spec.js" time="0.307">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+</testcase>
+<testcase name="A. Pasien (publik) › API-07 pasien yang sama ditolak 409" classname="api.spec.js" time="0.313">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+</testcase>
+<testcase name="A. Pasien (publik) › API-08 e-ticket dengan tanggal lahir benar" classname="api.spec.js" time="0.31">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+</testcase>
+<testcase name="A. Pasien (publik) › API-09 e-ticket dengan tanggal lahir salah 404" classname="api.spec.js" time="0.719">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+</testcase>
+<testcase name="B. Resepsionis › API-10 login salah 401" classname="api.spec.js" time="0.953">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+</testcase>
+<testcase name="B. Resepsionis › API-11 login benar" classname="api.spec.js" time="0.262">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|..\test-results\api-B-Resepsionis-API-11-login-benar\error-context.md]]
+]]>
+</system-out>
+<failure message="expect(received).toBe(expected) // Object.is equality" type="expect.toBe">
+<![CDATA[  api.spec.js:108:3 › B. Resepsionis › API-11 login benar ──────────────────────────────────────────
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 200
+    Received: 429
+
+      108 |   test('API-11 login benar', async ({ request }) => {
+      109 |     const res = await request.post('/api/pegawai/login', { data: { nama_pengguna: 'nadia', password: 'password' } });
+    > 110 |     expect(res.status()).toBe(200);
+          |                          ^
+      111 |     S.token = (await res.json()).token;
+      112 |     expect(S.token).toBeTruthy();
+      113 |   });
+        at C:\Users\DELL\Downloads\salina-backend\e2e\tests\api.spec.js:110:26
+
+    Error Context: ..\test-results\api-B-Resepsionis-API-11-login-benar\error-context.md
+]]>
+</failure>
+</testcase>
+<testcase name="B. Resepsionis › API-12 dashboard tanpa token 401" classname="api.spec.js">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="B. Resepsionis › API-13 dashboard dengan token" classname="api.spec.js">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="B. Resepsionis › API-14 cari antrian by kode pendaftaran" classname="api.spec.js">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="B. Resepsionis › API-15 panggil sebelum check-in ditolak" classname="api.spec.js">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="B. Resepsionis › API-16 validasi &amp; check-in" classname="api.spec.js">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="B. Resepsionis › API-17 validasi ulang ditolak 409" classname="api.spec.js">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="B. Resepsionis › API-18 panggil pasien" classname="api.spec.js">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="B. Resepsionis › API-19 mulai pemeriksaan" classname="api.spec.js">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="B. Resepsionis › API-20 selesai" classname="api.spec.js">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="B. Resepsionis › API-21 ubah status dari final ditolak" classname="api.spec.js">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="B. Resepsionis › API-22 pasien batal setelah selesai ditolak" classname="api.spec.js">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="B. Resepsionis › API-23 NIK/BPJS disamarkan" classname="api.spec.js">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="B. Resepsionis › API-24 jadwal dokter" classname="api.spec.js">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+<testcase name="B. Resepsionis › API-25 logout" classname="api.spec.js">
+<properties>
+<property name="serial" value="">
+</property>
+</properties>
+<skipped>
+</skipped>
+</testcase>
+</testsuite>
+</testsuites>

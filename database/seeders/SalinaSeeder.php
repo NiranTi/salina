@@ -12,6 +12,7 @@ use App\Models\PractitionerRole;
 use App\Models\UserPegawai;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class SalinaSeeder extends Seeder
 {
@@ -63,12 +64,23 @@ class SalinaSeeder extends Seeder
             ]);
         }
 
-        // Pegawai demo: kata sandi "password" (HANYA untuk pengembangan).
+        // Akun pegawai. Kata sandi awal diambil dari env SEED_PASSWORD.
+        // Lokal: bila kosong dipakai "password". Production: bila kosong dibuat acak dan ditampilkan SEKALI di log.
+        $sandi = env('SEED_PASSWORD');
+        if (! $sandi) {
+            if (app()->environment('production')) {
+                $sandi = Str::random(16);
+                $this->command?->warn("SEED_PASSWORD kosong. Kata sandi awal akun nadia & admin: {$sandi}  (catat sekarang, tidak ditampilkan lagi)");
+            } else {
+                $sandi = 'password';
+            }
+        }
         $semuaIzin = [
             ['antrian.lihat', 'Lihat antrian', 'antrian', 'baca'],
             ['antrian.kelola', 'Kelola antrian', 'antrian', 'tulis'],
             ['pendaftaran.validasi', 'Validasi & check-in', 'pendaftaran', 'tulis'],
             ['pasien.lihat', 'Lihat data pasien', 'pasien', 'baca'],
+            ['pasien.kelola', 'Tambah & ubah data pasien', 'pasien', 'tulis'],
             ['jadwal.lihat', 'Lihat jadwal dokter', 'jadwal', 'baca'],
         ];
         $pegawai = [
@@ -77,7 +89,7 @@ class SalinaSeeder extends Seeder
         ];
         foreach ($pegawai as [$nama, $email, $jabatan, $beriIzin]) {
             $user = UserPegawai::firstOrCreate(['nama_pengguna' => $nama], [
-                'email' => $email, 'password_hash' => Hash::make('password'),
+                'email' => $email, 'password_hash' => Hash::make($sandi),
                 'jabatan' => $jabatan, 'status_akun' => 'aktif',
             ]);
             if ($beriIzin) {
@@ -91,6 +103,10 @@ class SalinaSeeder extends Seeder
         }
 
         // Pasien lama contoh (untuk mencoba pendaftaran "Pasien lama").
+        // Lokal: otomatis. Production: hanya bila SEED_DEMO_PASIEN=true.
+        if (! filter_var(env('SEED_DEMO_PASIEN', ! app()->environment('production')), FILTER_VALIDATE_BOOLEAN)) {
+            return;
+        }
         $pasien = [
             ['RM-004218', 'Alya', 'Rahmawati', 'perempuan', '1997-05-14', '081234567890', '3273051405970218', '0001234567218'],
             ['RM-003102', 'Budi', 'Santoso', 'laki-laki', '1985-02-10', '081300000102', null, null],

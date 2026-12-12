@@ -69,7 +69,7 @@ class LayananController extends Controller
         $tanggal = $d['tanggal'] ?? now()->toDateString();
 
         $data = Schedule::query()
-            ->with(['practitioner', 'location'])
+            ->with(['practitioner.role', 'location'])
             ->where('id_healthcare_service', $layanan->id_healthcare_service)
             ->where('status', 'aktif')->where('tanggal', $tanggal)
             ->orderBy('waktu_mulai')->get()
@@ -78,7 +78,11 @@ class LayananController extends Controller
 
                 return [
                     'id_jadwal' => $j->id_jadwal,
-                    'dokter' => ['id' => $j->practitioner->id_practitioner, 'nama' => $j->practitioner->nama_lengkap],
+                    'dokter' => [
+                        'id' => $j->practitioner->id_practitioner,
+                        'nama' => $j->practitioner->nama_lengkap,
+                        'spesialisasi' => $j->practitioner->role?->spesialisasi,
+                    ],
                     'lokasi' => $j->location->nama_lokasi,
                     'tanggal' => $j->tanggal,
                     'jam_praktik' => ['mulai' => substr($j->waktu_mulai, 0, 5), 'selesai' => substr($j->waktu_selesai, 0, 5)],

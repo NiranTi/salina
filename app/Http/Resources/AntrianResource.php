@@ -28,12 +28,14 @@ class AntrianResource extends JsonResource
                 'id_pasien' => $p->pasien->id_pasien,
                 'nama_lengkap' => $p->pasien->nama_lengkap,
                 'nomor_rekam_medis' => $p->pasien->nomor_rekam_medis,
+                'punya_bpjs' => (bool) $p->pasien->nomor_bpjs,
             ],
             'layanan' => [
                 'id' => $a->jadwal->healthcareService->id_healthcare_service,
                 'nama' => $a->jadwal->healthcareService->nama_layanan,
             ],
             'dokter' => $a->jadwal->practitioner->nama_lengkap,
+            'tanggal_kunjungan' => $p->tanggal_kunjungan,
             'lokasi' => $a->jadwal->location->nama_lokasi,
             'jam_kunjungan' => [
                 'mulai' => $p->appointment?->waktu_mulai?->format('H:i'),

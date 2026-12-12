@@ -24,6 +24,11 @@ class PendaftaranResource extends JsonResource
             'waktu_checkin' => $p->waktu_checkin?->toIso8601String(),
             'waktu_batal' => $p->waktu_batal?->toIso8601String(),
             'alasan_batal' => $p->alasan_batal,
+            'keluhan' => $p->appointment?->deskripsi,
+            'divalidasi_oleh' => $p->pemvalidasi ? [
+                'nama_pengguna' => $p->pemvalidasi->nama_pengguna,
+                'jabatan' => $p->pemvalidasi->jabatan,
+            ] : null,
             'layanan' => [
                 'id' => $jadwal->healthcareService->id_healthcare_service,
                 'nama' => $jadwal->healthcareService->nama_layanan,
@@ -45,8 +50,10 @@ class PendaftaranResource extends JsonResource
                 'nomor_rekam_medis' => $p->pasien->nomor_rekam_medis,
                 'nama_lengkap' => $p->pasien->nama_lengkap,
                 'tanggal_lahir' => $p->pasien->tanggal_lahir,
+                'jenis_kelamin' => $p->pasien->jenis_kelamin,
                 'nik_samar' => $p->pasien->nik_samar,
                 'bpjs_samar' => $p->pasien->bpjs_samar,
+                'punya_bpjs' => (bool) $p->pasien->nomor_bpjs,
             ],
             'qr_payload' => $p->kode_pendaftaran,
         ];

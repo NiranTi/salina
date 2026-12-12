@@ -95,7 +95,7 @@ return new class extends Migration
             $t->string('nama_permission', 150);
             $t->string('modul', 100);
             $t->string('jenis_akses', 50);
-            $t->unique(['id_users_pegawai', 'kode_permission']);
+            $t->unique(['id_users_pegawai', 'kode_permission'], 'cap_pegawai_permission_unique');
             $t->foreign('id_users_pegawai')->references('id_users_pegawai')->on('users_pegawai')->cascadeOnDelete();
         });
     }

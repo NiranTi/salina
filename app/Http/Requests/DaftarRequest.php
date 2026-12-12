@@ -30,6 +30,7 @@ class DaftarRequest extends FormRequest
             'id_slot' => ['required', 'integer'],
             'jenis_pendaftaran' => ['required', Rule::in(['pasien_baru', 'pasien_lama'])],
             'persetujuan' => ['accepted'],
+            'keluhan' => ['nullable', 'string', 'max:500'],
             'pasien' => ['required', 'array'],
             'pasien.tanggal_lahir' => ['required', 'date_format:Y-m-d', 'before:today'],
             'pasien.nomor_rekam_medis' => ['required_if:jenis_pendaftaran,pasien_lama', 'nullable', 'string', 'max:50'],

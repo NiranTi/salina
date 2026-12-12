@@ -28,7 +28,7 @@ class AuthController extends Controller
         }
 
         return response()->json([
-            'token' => $user->createToken('pegawai')->plainTextToken,
+            'token' => $user->createToken('pegawai', ['pegawai'], now()->addHours(12))->plainTextToken,
             'token_type' => 'Bearer',
             'pegawai' => $this->profil($user),
         ]);

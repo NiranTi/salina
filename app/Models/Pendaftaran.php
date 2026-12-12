@@ -14,6 +14,7 @@ class Pendaftaran extends Model
         'jadwal.healthcareService',
         'jadwal.practitioner',
         'jadwal.location',
+        'pemvalidasi',
     ];
 
     public $timestamps = false;

@@ -35,15 +35,19 @@ class AntrianController extends Controller
             ->when($d['id_layanan'] ?? null, fn ($q, $v) => $q->whereHas('jadwal', fn ($j) => $j->where('id_healthcare_service', $v)))
             ->when($d['status'] ?? null, fn ($q, $v) => $q->where('status_antrian', $v))
             ->when($d['q'] ?? null, function ($q, $v) {
-                $q->whereHas('pendaftaran', function ($p) use ($v) {
-                    $p->where(function ($w) use ($v) {
-                        $w->where('kode_pendaftaran', 'like', "%{$v}%")
-                            ->orWhereHas('pasien', fn ($s) => $s->where(function ($x) use ($v) {
-                                $x->where('nama_lengkap', 'like', "%{$v}%")
-                                    ->orWhere('nomor_rekam_medis', $v)
-                                    ->orWhere('nik', $v);
-                            }));
-                    });
+                $like = '%'.addcslashes($v, '%_\\').'%';
+                $q->where(function ($cari) use ($v, $like) {
+                    $cari->where('antrian.kode_antrian', $v)
+                        ->orWhereHas('pendaftaran', function ($p) use ($v, $like) {
+                            $p->where(function ($w) use ($v, $like) {
+                                $w->where('kode_pendaftaran', 'like', $like)
+                                    ->orWhereHas('pasien', fn ($s) => $s->where(function ($x) use ($v, $like) {
+                                        $x->where('nama_lengkap', 'like', $like)
+                                            ->orWhere('nomor_rekam_medis', $v)
+                                            ->orWhere('nik', $v);
+                                    }));
+                            });
+                        });
                 });
             })
             ->join('schedule', 'schedule.id_jadwal', '=', 'antrian.id_jadwal')

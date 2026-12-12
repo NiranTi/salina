@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 
 class PendaftaranService
 {
-    public function __construct(private NomorService $nomor, private AntrianService $antrian)
+    public function __construct(private NomorService $nomor, private AntrianService $antrian, private PasienService $pasienService)
     {
     }
 
@@ -69,6 +69,7 @@ class PendaftaranService
                 'waktu_mulai' => $slot->waktu_mulai,
                 'waktu_selesai' => $slot->waktu_selesai,
                 'status' => 'booked',
+                'deskripsi' => ! empty($d['keluhan']) ? trim($d['keluhan']) : null,
             ]);
 
             $urutDaftar = $this->nomor->berikut('pendaftaran:'.$tanggal);
@@ -168,20 +169,27 @@ class PendaftaranService
         return $pendaftaran->fresh(Pendaftaran::RELASI);
     }
 
+    /** Pasien lama diverifikasi dengan nomor rekam medis + tanggal lahir (dua-duanya harus cocok). */
+    public function cariPasienLama(string $nomorRm, string $tanggalLahir): Patient
+    {
+        $pasien = Patient::where('nomor_rekam_medis', strtoupper(trim($nomorRm)))
+            ->where('tanggal_lahir', $tanggalLahir)
+            ->where('status', 'aktif')
+            ->first();
+
+        if (! $pasien) {
+            throw new BisnisException('Data pasien tidak ditemukan. Periksa nomor rekam medis dan tanggal lahir.', 404, 'PASIEN_TIDAK_DITEMUKAN');
+        }
+
+        return $pasien;
+    }
+
     private function tentukanPasien(array $d): Patient
     {
         $p = $d['pasien'];
 
         if ($d['jenis_pendaftaran'] === 'pasien_lama') {
-            $pasien = Patient::where('nomor_rekam_medis', $p['nomor_rekam_medis'])
-                ->where('tanggal_lahir', $p['tanggal_lahir'])
-                ->where('status', 'aktif')
-                ->first();
-            if (! $pasien) {
-                throw new BisnisException('Data pasien tidak ditemukan. Periksa nomor rekam medis dan tanggal lahir.', 404, 'PASIEN_TIDAK_DITEMUKAN');
-            }
-
-            return $pasien;
+            return $this->cariPasienLama($p['nomor_rekam_medis'], $p['tanggal_lahir']);
         }
 
         $sudahAda = Patient::query()
@@ -201,26 +209,6 @@ class PendaftaranService
             );
         }
 
-        $nama = trim(preg_replace('/\s+/', ' ', $p['nama_lengkap']));
-        $bagian = explode(' ', $nama, 2);
-
-        do {
-            $rm = 'RM-'.str_pad($this->nomor->berikut('rekam_medis'), 6, '0', STR_PAD_LEFT);
-        } while (Patient::where('nomor_rekam_medis', $rm)->exists());
-
-        return Patient::create([
-            'nomor_rekam_medis' => $rm,
-            'nama_depan' => $bagian[0],
-            'nama_belakang' => $bagian[1] ?? null,
-            'nama_lengkap' => $nama,
-            'jenis_kelamin' => $p['jenis_kelamin'],
-            'tanggal_lahir' => $p['tanggal_lahir'],
-            'nomor_telepon' => $p['nomor_telepon'],
-            'email' => $p['email'] ?? null,
-            'alamat' => $p['alamat'] ?? null,
-            'nik' => $p['nik'] ?? null,
-            'nomor_bpjs' => $p['nomor_bpjs'] ?? null,
-            'status' => 'aktif',
-        ]);
+        return $this->pasienService->buat($p);
     }
 }

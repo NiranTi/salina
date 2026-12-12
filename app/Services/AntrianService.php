@@ -154,7 +154,12 @@ class AntrianService
             ->whereHas('jadwal', fn ($q) => $q->where('id_healthcare_service', $antrian->jadwal->id_healthcare_service))
             ->where('tanggal_antrian', $antrian->tanggal_antrian);
 
+        $didepan = $dasar()->whereIn('status_antrian', [StatusAntrian::Menunggu->value, StatusAntrian::Dipanggil->value])
+            ->where('nomor_urut', '<', $antrian->nomor_urut)
+            ->orderByDesc('nomor_urut')->limit(3)->pluck('kode_antrian')->reverse()->values()->all();
+
         return [
+            'urutan' => [...$didepan, $antrian->kode_antrian],
             'sedang_dipanggil' => $dasar()->where('status_antrian', StatusAntrian::Dipanggil->value)
                 ->orderBy('nomor_urut')->pluck('kode_antrian')->all(),
             'sedang_diperiksa' => $dasar()->where('status_antrian', StatusAntrian::SedangDiperiksa->value)

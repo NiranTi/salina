@@ -26,6 +26,28 @@ class PendaftaranController extends Controller
             ->response()->setStatusCode(201);
     }
 
+    /** Langkah 3 (pasien lama): cek nomor rekam medis + tanggal lahir sebelum lanjut ke konfirmasi. */
+    public function verifikasiPasien(Request $request)
+    {
+        $d = $request->validate([
+            'nomor_rekam_medis' => ['required', 'string', 'max:50'],
+            'tanggal_lahir' => ['required', 'date_format:Y-m-d', 'before:today'],
+        ]);
+
+        $p = $this->service->cariPasienLama($d['nomor_rekam_medis'], $d['tanggal_lahir']);
+
+        return response()->json(['data' => [
+            'nomor_rekam_medis' => $p->nomor_rekam_medis,
+            'nama_lengkap' => $p->nama_lengkap,
+            'jenis_kelamin' => $p->jenis_kelamin,
+            'tanggal_lahir' => $p->tanggal_lahir,
+            'usia' => $p->usia,
+            'nomor_telepon_samar' => $p->nomor_telepon_samar,
+            'nik_samar' => $p->nik_samar,
+            'bpjs_samar' => $p->bpjs_samar,
+        ]]);
+    }
+
     /** E-ticket / antrian aktif. Dilindungi tanggal lahir pasien. */
     public function show(Request $request, string $kode)
     {

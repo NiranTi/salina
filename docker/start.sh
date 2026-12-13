@@ -9,7 +9,6 @@ sed -ri "s/<VirtualHost \*:[0-9]+>/<VirtualHost *:${PORT}>/" /etc/apache2/sites-
 
 php artisan config:clear
 php artisan migrate --force
-php artisan db:seed --force
 # Buat jadwal 14 hari ke depan sekarang juga (selanjutnya otomatis tiap malam lewat scheduler)
 php artisan salina:generate-jadwal --hari=14 || true
 php artisan config:cache

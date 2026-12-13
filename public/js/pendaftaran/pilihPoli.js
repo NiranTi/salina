@@ -93,7 +93,7 @@ document.addEventListener('layout:siap', async function () {
   pilihan.layanan = tersimpan.layanan || '';
   pilihan.jenis_pasien = tersimpan.jenis_pasien || '';
 
-  document.getElementById('daftarLayanan').innerHTML = '<p class="text-isi text-muted">Memuat layanan…</p>';
+  document.getElementById('daftarLayanan').innerHTML = '<p class="text-isi text-muted">' + Ui.memuat('Memuat layanan…') + '</p>';
   try {
     LAYANAN = (await Api.get('/layanan')).data;
   } catch (e) {

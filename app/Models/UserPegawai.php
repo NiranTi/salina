@@ -36,12 +36,22 @@ class UserPegawai extends Authenticatable
         return $this->belongsTo(Practitioner::class, 'id_practitioner', 'id_practitioner');
     }
 
+    public function aktif(): bool
+    {
+        return $this->status_akun === 'aktif';
+    }
+
+    /** Jabatan (kolom users_pegawai.jabatan) yang otomatis boleh memakai seluruh layar petugas. */
+    public function aksesPenuh(): bool
+    {
+        $jabatan = mb_strtolower(trim((string) $this->jabatan));
+
+        return in_array($jabatan, config('salina.jabatan_akses_penuh', []), true);
+    }
+
+    /** Izin dibaca dari tabel custom_access_permissions (kolom kode_permission). */
     public function punyaIzin(string $kode): bool
     {
-        if ($this->jabatan === 'admin') {
-            return true;
-        }
-
-        return $this->izin()->where('kode_permission', $kode)->exists();
+        return $this->aksesPenuh() || $this->izin()->where('kode_permission', $kode)->exists();
     }
 }

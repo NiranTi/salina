@@ -52,16 +52,13 @@ class AntrianService
             $perubahan = ['status_antrian' => $ke];
 
             switch ($ke) {
-                case StatusAntrian::Menunggu:
-                    $perubahan['dilewati_pada'] = now();
-                    break;
-
-                case StatusAntrian::SedangDiperiksa:
+                case StatusAntrian::Dilayani:
                     $jadwal = Schedule::findOrFail($a->id_jadwal);
                     Encounter::firstOrCreate(['id_appointment' => $p->id_appointment], [
                         'id_pasien' => $p->id_pasien,
                         'id_practitioner' => $jadwal->id_practitioner,
                         'id_location' => $jadwal->id_location,
+                        'alasan_kunjungan' => $p->appointment?->deskripsi,
                         'status' => 'in-progress',
                         'jenis_encounter' => 'ambulatory',
                         'waktu_mulai' => now(),
@@ -115,7 +112,7 @@ class AntrianService
         });
     }
 
-    /** Lewati: giliran ditunda, status tetap Menunggu (bukan pembatalan). */
+    /** Lewati: giliran ditunda (status dilewati; di tampilan tetap "Menunggu"), bukan pembatalan. */
     public function lewati(Antrian $antrian, UserPegawai $oleh): Antrian
     {
         return DB::transaction(function () use ($antrian, $oleh) {
@@ -123,8 +120,8 @@ class AntrianService
             if (! in_array($a->status_antrian, [StatusAntrian::Menunggu, StatusAntrian::Dipanggil], true)) {
                 throw new BisnisException('Hanya antrian menunggu atau dipanggil yang dapat dilewati.', 422, 'TIDAK_BISA_DILEWATI');
             }
-            $a->update(['status_antrian' => StatusAntrian::Menunggu, 'dilewati_pada' => now()]);
-            $this->catat($a, StatusAntrian::Menunggu, $oleh);
+            $a->update(['status_antrian' => StatusAntrian::Dilewati]);
+            $this->catat($a, StatusAntrian::Dilewati, $oleh);
 
             return $a->load(Antrian::RELASI);
         });
@@ -138,10 +135,9 @@ class AntrianService
             ->join('pendaftaran', 'pendaftaran.id_pendaftaran', '=', 'antrian.id_pendaftaran')
             ->where('schedule.id_healthcare_service', $idLayanan)
             ->where('antrian.tanggal_antrian', $tanggal)
-            ->where('antrian.status_antrian', StatusAntrian::Menunggu->value)
+            ->whereIn('antrian.status_antrian', [StatusAntrian::Menunggu->value, StatusAntrian::Dilewati->value])
             ->where('pendaftaran.status_pendaftaran', StatusPendaftaran::Tervalidasi->value)
-            ->orderByRaw('antrian.dilewati_pada is not null')
-            ->orderBy('antrian.dilewati_pada')
+            ->orderByRaw("case when antrian.status_antrian = 'dilewati' then 1 else 0 end")
             ->orderBy('antrian.nomor_urut')
             ->select('antrian.*')
             ->first();
@@ -154,7 +150,8 @@ class AntrianService
             ->whereHas('jadwal', fn ($q) => $q->where('id_healthcare_service', $antrian->jadwal->id_healthcare_service))
             ->where('tanggal_antrian', $antrian->tanggal_antrian);
 
-        $didepan = $dasar()->whereIn('status_antrian', [StatusAntrian::Menunggu->value, StatusAntrian::Dipanggil->value])
+        $menunggu = [StatusAntrian::Menunggu->value, StatusAntrian::Dilewati->value, StatusAntrian::Dipanggil->value];
+        $didepan = $dasar()->whereIn('status_antrian', $menunggu)
             ->where('nomor_urut', '<', $antrian->nomor_urut)
             ->orderByDesc('nomor_urut')->limit(3)->pluck('kode_antrian')->reverse()->values()->all();
 
@@ -162,9 +159,9 @@ class AntrianService
             'urutan' => [...$didepan, $antrian->kode_antrian],
             'sedang_dipanggil' => $dasar()->where('status_antrian', StatusAntrian::Dipanggil->value)
                 ->orderBy('nomor_urut')->pluck('kode_antrian')->all(),
-            'sedang_diperiksa' => $dasar()->where('status_antrian', StatusAntrian::SedangDiperiksa->value)
+            'sedang_diperiksa' => $dasar()->where('status_antrian', StatusAntrian::Dilayani->value)
                 ->orderBy('nomor_urut')->pluck('kode_antrian')->all(),
-            'sebelum_anda' => $dasar()->whereIn('status_antrian', [StatusAntrian::Menunggu->value, StatusAntrian::Dipanggil->value])
+            'sebelum_anda' => $dasar()->whereIn('status_antrian', $menunggu)
                 ->where('nomor_urut', '<', $antrian->nomor_urut)->count(),
             'diperbarui' => now()->toIso8601String(),
         ];
@@ -176,7 +173,7 @@ class AntrianService
             'id_antrian' => $a->id_antrian,
             'status' => $status->value,
             'waktu_perubahan' => now(),
-            'diubah_oleh' => $oleh?->id_users_pegawai,
+            'diubah_oleh' => $oleh?->id_users_pegawai ?? 0,
         ]);
     }
 }

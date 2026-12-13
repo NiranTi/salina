@@ -11,7 +11,7 @@ class PastikanPasien
     public function handle(Request $request, Closure $next)
     {
         $user = $request->user();
-        if (! $user instanceof Patient || $user->status !== 'aktif') {
+        if (! $user instanceof Patient || $user->status !== 'active') {
             abort(403, 'Endpoint ini khusus pasien.');
         }
 

@@ -242,7 +242,23 @@
   };
 
   // ---------- notifikasi ----------
+  // Spinner sederhana (lingkaran berputar, warna mengikuti teks). Dipakai: Ui.memuat('Memuat dokter…')
+  (function () {
+    if (document.getElementById('salinaSpinnerGaya')) return;
+    const gaya = document.createElement('style');
+    gaya.id = 'salinaSpinnerGaya';
+    gaya.textContent = '.salina-spinner{display:inline-block;width:1.1em;height:1.1em;border:2px solid currentColor;' +
+      'border-right-color:transparent;border-radius:50%;opacity:.6;animation:salina-putar .7s linear infinite;flex:none}' +
+      '@keyframes salina-putar{to{transform:rotate(360deg)}}' +
+      '@media (prefers-reduced-motion:reduce){.salina-spinner{animation-duration:2s}}';
+    document.head.appendChild(gaya);
+  })();
+
   const Ui = {
+    memuat: function (teks) {
+      return '<span class="inline-flex items-center gap-2" role="status"><span class="salina-spinner" aria-hidden="true"></span><span>' +
+        (teks || 'Memuat…') + '</span></span>';
+    },
     toast: function (teks, jenis) {
       let wadah = document.getElementById('salinaToast');
       if (!wadah) {

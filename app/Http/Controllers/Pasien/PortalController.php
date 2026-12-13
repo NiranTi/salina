@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Pasien;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\PendaftaranResource;
 use App\Models\Pendaftaran;
-use App\Models\PermintaanPerubahanData;
+use App\Models\Task;
 use App\Services\AntrianService;
 use App\Services\PasienService;
 use App\Services\PendaftaranService;
@@ -32,10 +32,8 @@ class PortalController extends Controller
         $aktif = Pendaftaran::with(Pendaftaran::RELASI)
             ->where('id_pasien', $pasien->id_pasien)
             ->where('tanggal_kunjungan', '>=', $hariIni)
-            ->whereIn('status_pendaftaran', [StatusPendaftaran::Terdaftar->value, StatusPendaftaran::Tervalidasi->value])
-            ->whereHas('antrian', fn ($q) => $q->whereIn('status_antrian', [
-                StatusAntrian::Menunggu->value, StatusAntrian::Dipanggil->value, StatusAntrian::SedangDiperiksa->value,
-            ]))
+            ->whereIn('status_pendaftaran', [StatusPendaftaran::BelumValidasi->value, StatusPendaftaran::Tervalidasi->value])
+            ->whereHas('antrian', fn ($q) => $q->whereIn('status_antrian', StatusAntrian::berjalan()))
             ->orderBy('tanggal_kunjungan')->orderBy('id_pendaftaran')
             ->first();
 
@@ -73,7 +71,7 @@ class PortalController extends Controller
             ->orderByDesc('tanggal_kunjungan')->orderByDesc('id_pendaftaran')
             ->limit(200)->get();
 
-        $nilai = fn (Pendaftaran $p) => $p->antrian?->status_antrian?->value ?? 'menunggu';
+        $nilai = fn (Pendaftaran $p) => $p->antrian?->status_antrian?->api() ?? 'menunggu';
         $aktif = $semua->filter(fn ($p) => in_array($nilai($p), ['menunggu', 'dipanggil', 'sedang_diperiksa'], true)
             && $p->status_pendaftaran !== StatusPendaftaran::Dibatalkan);
 
@@ -101,7 +99,7 @@ class PortalController extends Controller
             'posisi' => $antrian && ! $antrian->status_antrian->final() ? $this->antrian->infoPoli($antrian->load('jadwal')) : null,
             'riwayat_antrian' => $antrian
                 ? $antrian->riwayat()->orderBy('waktu_perubahan')->orderBy('id_riwayat')->get()->map(fn ($r) => [
-                    'status' => ['nilai' => $r->status, 'label' => StatusAntrian::from($r->status)->label()],
+                    'status' => StatusAntrian::from($r->status)->toArray(),
                     'waktu' => $r->waktu_perubahan,
                 ])->values()
                 : [],
@@ -123,10 +121,13 @@ class PortalController extends Controller
     {
         $d = $request->validate(['pesan' => ['required', 'string', 'min:5', 'max:1000']]);
 
-        PermintaanPerubahanData::create([
+        Task::create([
             'id_pasien' => $request->user()->id_pasien,
-            'pesan' => trim($d['pesan']),
-            'status' => 'menunggu',
+            'nama_tugas' => Task::PERUBAHAN_DATA,
+            'deskripsi' => trim($d['pesan']),
+            'status' => 'requested',
+            'prioritas' => 'routine',
+            'tanggal_mulai' => now(),
             'created_at' => now(),
         ]);
 

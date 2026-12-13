@@ -24,7 +24,7 @@ class AntrianController extends Controller
         $d = $request->validate([
             'tanggal' => ['nullable', 'date_format:Y-m-d'],
             'id_layanan' => ['nullable', 'integer'],
-            'status' => ['nullable', Rule::in(StatusAntrian::nilai())],
+            'status' => ['nullable', Rule::in(StatusAntrian::nilaiApi())],
             'q' => ['nullable', 'string', 'max:100'],
             'urut' => ['nullable', Rule::in(['nomor', 'prioritas'])],
             'per_page' => ['nullable', 'integer', 'between:1,100'],
@@ -33,7 +33,7 @@ class AntrianController extends Controller
         $query = Antrian::with(Antrian::RELASI)
             ->where('antrian.tanggal_antrian', $d['tanggal'] ?? now()->toDateString())
             ->when($d['id_layanan'] ?? null, fn ($q, $v) => $q->whereHas('jadwal', fn ($j) => $j->where('id_healthcare_service', $v)))
-            ->when($d['status'] ?? null, fn ($q, $v) => $q->where('status_antrian', $v))
+            ->when($d['status'] ?? null, fn ($q, $v) => $q->whereIn('antrian.status_antrian', StatusAntrian::dbDariApi($v)))
             ->when($d['q'] ?? null, function ($q, $v) {
                 $like = '%'.addcslashes($v, '%_\\').'%';
                 $q->where(function ($cari) use ($v, $like) {
@@ -54,7 +54,7 @@ class AntrianController extends Controller
             ->select('antrian.*');
 
         if (($d['urut'] ?? 'nomor') === 'prioritas') {
-            $query->orderByRaw("case antrian.status_antrian when 'sedang_diperiksa' then 1 when 'dipanggil' then 2 when 'menunggu' then 3 when 'selesai' then 4 else 5 end");
+            $query->orderByRaw("case antrian.status_antrian when 'dilayani' then 1 when 'dipanggil' then 2 when 'menunggu' then 3 when 'dilewati' then 3 when 'selesai' then 4 else 5 end");
         }
         $query->orderBy('schedule.id_healthcare_service')->orderBy('antrian.nomor_urut');
 
@@ -82,20 +82,20 @@ class AntrianController extends Controller
     public function lewati(Request $request, Antrian $antrian)
     {
         return (new AntrianResource($this->service->lewati($antrian, $request->user())))
-            ->additional(['message' => 'Giliran ditunda. Status tetap Menunggu.']);
+            ->additional(['message' => 'Giliran ditunda dan akan dipanggil setelah antrian lain.']);
     }
 
     public function ubahStatus(Request $request, Antrian $antrian)
     {
         $d = $request->validate([
-            'status' => ['required', Rule::in(StatusAntrian::nilai())],
+            'status' => ['required', Rule::in(StatusAntrian::nilaiApi())],
             'konfirmasi' => ['nullable', 'boolean'],
             'alasan' => ['nullable', 'string', 'max:255'],
         ]);
 
         return new AntrianResource($this->service->ubahStatus(
             $antrian,
-            StatusAntrian::from($d['status']),
+            StatusAntrian::dariApi($d['status']),
             $request->user(),
             (bool) ($d['konfirmasi'] ?? false),
             $d['alasan'] ?? null,

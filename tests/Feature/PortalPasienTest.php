@@ -55,14 +55,14 @@ class PortalPasienTest extends SalinaTestCase
 
     public function test_beranda_menampilkan_antrian_aktif_dan_ringkasan(): void
     {
-        $this->daftarLama('RM-003102', '1985-02-10');   // antrian A-001 milik orang lain
-        $kode = $this->daftarLama();                      // A-002 milik Alya
+        $this->daftarLama('RM-003102', '1985-02-10');   // antrian U-001 milik orang lain
+        $kode = $this->daftarLama();                      // U-002 milik Alya
 
         $res = $this->withToken($this->tokenPasien())->getJson('/api/pasien/beranda')->assertOk();
         $res->assertJsonPath('data.aktif.kode_pendaftaran', $kode)
-            ->assertJsonPath('data.aktif.antrian.kode_antrian', 'A-002')
+            ->assertJsonPath('data.aktif.antrian.kode_antrian', 'U-002')
             ->assertJsonPath('data.posisi.sebelum_anda', 1)
-            ->assertJsonPath('data.posisi.urutan', ['A-001', 'A-002'])
+            ->assertJsonPath('data.posisi.urutan', ['U-001', 'U-002'])
             ->assertJsonPath('data.ringkasan.selesai', 0)
             ->assertJsonPath('data.pasien.punya_bpjs', true);
     }
@@ -101,7 +101,7 @@ class PortalPasienTest extends SalinaTestCase
         $this->app['auth']->forgetGuards();
         $this->getJson('/api/pasien/beranda')->assertUnauthorized();
 
-        $pegawai = $this->postJson('/api/pegawai/login', ['nama_pengguna' => 'nadia', 'password' => 'password'])->json('token');
+        $pegawai = $this->postJson('/api/pegawai/login', ['nama_pengguna' => 'nadia', 'password' => \Tests\Support\DataUji::SANDI])->json('token');
         $this->app['auth']->forgetGuards();
         $this->withToken($pegawai)->getJson('/api/pasien/beranda')->assertForbidden();
     }
@@ -153,8 +153,7 @@ class PortalPasienTest extends SalinaTestCase
             ->assertJsonMissing(['nama_lengkap' => 'Dewi Lestari Putri']);
 
         // Tanpa izin pasien.kelola
-        $user = $this->loginResepsionis();
-        $user->izin()->where('kode_permission', 'pasien.kelola')->delete();
+        $this->loginTerbatas('pasien.lihat');
         $this->postJson('/api/resepsionis/pasien', ['nama_lengkap' => 'X'])->assertForbidden();
     }
 
@@ -167,13 +166,13 @@ class PortalPasienTest extends SalinaTestCase
         $res = $this->getJson("/api/resepsionis/jadwal/{$slot->id_jadwal}/slot")->assertOk();
         $baris = collect($res->json('data'))->firstWhere('id_slot', $slot->id_slot);
         $this->assertSame(1, $baris['terpakai']);
-        $this->assertSame(['Alya · A-001'], $baris['pendaftar']);
+        $this->assertSame(['Alya · U-001'], $baris['pendaftar']);
     }
 
     public function test_dokter_menyertakan_spesialisasi(): void
     {
         $id = \App\Models\HealthcareService::where('nama_layanan', 'Poli gigi')->value('id_healthcare_service');
         $this->getJson("/api/layanan/{$id}/dokter?tanggal=2026-12-07")->assertOk()
-            ->assertJsonPath('data.0.dokter.spesialisasi', 'Dokter gigi');
+            ->assertJsonPath('data.0.dokter.spesialisasi', 'Dokter');
     }
 }

@@ -14,7 +14,7 @@ class Pendaftaran extends Model
         'jadwal.healthcareService',
         'jadwal.practitioner',
         'jadwal.location',
-        'pemvalidasi',
+        'logValidasi.pegawai',
     ];
 
     public $timestamps = false;
@@ -25,7 +25,6 @@ class Pendaftaran extends Model
         'status_pendaftaran' => StatusPendaftaran::class,
         'waktu_daftar' => 'datetime',
         'waktu_batal' => 'datetime',
-        'waktu_checkin' => 'datetime',
     ];
 
     public function pasien()
@@ -48,8 +47,20 @@ class Pendaftaran extends Model
         return $this->hasOne(Antrian::class, 'id_pendaftaran', 'id_pendaftaran');
     }
 
-    public function pemvalidasi()
+    /** Bukti validasi/check-in dicatat di audit_log_medis. */
+    public function logValidasi()
     {
-        return $this->belongsTo(UserPegawai::class, 'divalidasi_oleh', 'id_users_pegawai');
+        return $this->hasOne(AuditLogMedis::class, 'id_record', 'id_pendaftaran')
+            ->where('nama_tabel', 'pendaftaran')->where('jenis_aktivitas', 'validasi_pendaftaran');
+    }
+
+    public function getWaktuCheckinAttribute()
+    {
+        return $this->logValidasi?->waktu_aktivitas;
+    }
+
+    public function getPemvalidasiAttribute(): ?UserPegawai
+    {
+        return $this->logValidasi?->pegawai;
     }
 }

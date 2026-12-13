@@ -5,8 +5,7 @@ namespace Tests\Feature;
 use App\Models\Slot;
 use App\Models\UserPegawai;
 use Carbon\Carbon;
-use Database\Seeders\DatabaseSeeder;
-use Database\Seeders\DemoSeeder;
+use Tests\Support\DataUji;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -20,8 +19,7 @@ abstract class SalinaTestCase extends TestCase
         parent::setUp();
         // Senin 7 Des 2026 pukul 08.00: semua jadwal hari ini masih ke depan.
         Carbon::setTestNow(Carbon::create(2026, 12, 7, 8, 0, 0));
-        $this->seed(DatabaseSeeder::class);
-        $this->seed(DemoSeeder::class); // data contoh khusus pengujian
+        DataUji::isi(); // data contoh khusus pengujian
     }
 
     protected function tearDown(): void
@@ -62,6 +60,18 @@ abstract class SalinaTestCase extends TestCase
             'persetujuan' => true,
             'pasien' => ['nomor_rekam_medis' => $rm, 'tanggal_lahir' => $lahir],
         ];
+    }
+
+    /** Pegawai berjabatan biasa: hanya boleh sesuai baris custom_access_permissions. */
+    protected function loginTerbatas(string ...$kode): UserPegawai
+    {
+        $u = UserPegawai::create(['nama_pengguna' => 'perawat', 'password_hash' => 'x', 'jabatan' => 'perawat', 'status_akun' => 'aktif']);
+        foreach ($kode as $k) {
+            \App\Models\CustomAccessPermission::create(['id_users_pegawai' => $u->id_users_pegawai, 'kode_permission' => $k]);
+        }
+        Sanctum::actingAs($u);
+
+        return $u;
     }
 
     protected function loginResepsionis(): UserPegawai

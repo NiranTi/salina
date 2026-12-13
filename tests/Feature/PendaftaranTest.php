@@ -12,10 +12,10 @@ class PendaftaranTest extends SalinaTestCase
 
         $res->assertCreated()
             ->assertJsonPath('data.kode_pendaftaran', 'SLN-071226-001')
-            ->assertJsonPath('data.antrian.kode_antrian', 'A-001')
+            ->assertJsonPath('data.antrian.kode_antrian', 'U-001')
             ->assertJsonPath('data.antrian.status_antrian.nilai', 'menunggu')
             ->assertJsonPath('data.status_pendaftaran.nilai', 'terdaftar')
-            ->assertJsonPath('data.pasien.nomor_rekam_medis', 'RM-000001');
+            ->assertJsonPath('data.pasien.nomor_rekam_medis', 'RM-004219');
 
         $this->assertDatabaseHas('patient', ['nama_lengkap' => 'Rina Wulandari', 'nomor_telepon' => '081234567001']);
         $this->assertDatabaseHas('appointment', ['status' => 'booked']);
@@ -26,25 +26,24 @@ class PendaftaranTest extends SalinaTestCase
         $this->postJson('/api/pendaftaran', $this->payloadBaru($this->slot('Poli umum')))->assertCreated();
 
         $kedua = $this->postJson('/api/pendaftaran', $this->payloadLama($this->slot('Poli umum')))->assertCreated();
-        $kedua->assertJsonPath('data.antrian.kode_antrian', 'A-002')
+        $kedua->assertJsonPath('data.antrian.kode_antrian', 'U-002')
             ->assertJsonPath('data.kode_pendaftaran', 'SLN-071226-002');
 
         $gigi = $this->postJson('/api/pendaftaran', $this->payloadLama($this->slot('Poli gigi'), 'RM-003102', '1985-02-10'))
             ->assertCreated();
-        $gigi->assertJsonPath('data.antrian.kode_antrian', 'B-001')
+        $gigi->assertJsonPath('data.antrian.kode_antrian', 'G-001')
             ->assertJsonPath('data.kode_pendaftaran', 'SLN-071226-003');
     }
 
     public function test_kuota_slot_penuh_ditolak(): void
     {
         $slot = $this->slot();
-        $slot->update(['kuota' => 1]);
 
         $this->postJson('/api/pendaftaran', $this->payloadBaru($slot))->assertCreated();
         $this->postJson('/api/pendaftaran', $this->payloadLama($slot))
             ->assertStatus(409)->assertJsonPath('kode', 'KUOTA_PENUH');
 
-        $this->assertSame('penuh', $slot->fresh()->status);
+        $this->assertSame('busy', $slot->fresh()->status);
     }
 
     public function test_pasien_tidak_bisa_daftar_ganda_di_poli_dan_tanggal_yang_sama(): void
@@ -105,12 +104,13 @@ class PendaftaranTest extends SalinaTestCase
     {
         $slot = $this->slot();
         $kode = $this->postJson('/api/pendaftaran', $this->payloadLama($slot))->json('data.kode_pendaftaran');
-        $this->assertSame($slot->kuota - 1, $slot->fresh()->sisaKuota());
+        $this->assertSame(0, $slot->fresh()->sisaKuota());
 
         $this->postJson("/api/pendaftaran/{$kode}/batal", ['tanggal_lahir' => '1997-05-14', 'alasan' => 'Berhalangan'])
             ->assertOk()->assertJsonPath('data.status_pendaftaran.nilai', 'dibatalkan');
 
-        $this->assertSame($slot->kuota, $slot->fresh()->sisaKuota());
+        $this->assertSame(1, $slot->fresh()->sisaKuota());
+        $this->assertSame('free', $slot->fresh()->status);
     }
 
     public function test_endpoint_layanan_dan_slot_untuk_alur_wizard(): void

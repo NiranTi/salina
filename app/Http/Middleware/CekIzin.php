@@ -13,7 +13,7 @@ class CekIzin
     {
         $user = $request->user();
 
-        if (! $user instanceof UserPegawai || $user->status_akun !== 'aktif') {
+        if (! $user instanceof UserPegawai || ! $user->aktif()) {
             abort(403, 'Akun tidak aktif.');
         }
 

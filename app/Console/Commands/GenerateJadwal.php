@@ -2,7 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Models\JadwalPraktik;
 use App\Models\Schedule;
 use App\Models\Slot;
 use Carbon\Carbon;
@@ -12,76 +11,83 @@ use Illuminate\Support\Facades\DB;
 class GenerateJadwal extends Command
 {
     protected $signature = 'salina:generate-jadwal {--hari=14 : Jumlah hari ke depan (termasuk hari ini)}';
-    protected $description = 'Membuat jadwal dokter dan slot kunjungan dari tabel jadwal_praktik (idempoten).';
+    protected $description = 'Meneruskan pola jadwal dokter mingguan dari tabel schedule dan membuat slot (idempoten).';
 
     public function handle(): int
     {
         $hari = max(1, (int) $this->option('hari'));
-        $dibuat = 0;
+        $hariIni = Carbon::today();
+        $akhir = $hariIni->copy()->addDays($hari - 1);
 
-        $template = JadwalPraktik::with(['practitioner', 'healthcareService'])
-            ->where('status', 'aktif')->get()
-            ->filter(fn ($t) => $t->practitioner?->status === 'aktif' && $t->healthcareService?->status === 'aktif');
+        // Pola = kombinasi dokter + poli + hari-dalam-minggu + jam yang pernah dijadwalkan dalam 4 minggu terakhir.
+        $contoh = Schedule::with(['practitioner', 'healthcareService'])
+            ->whereBetween('tanggal', [$hariIni->copy()->subDays(28)->toDateString(), $akhir->toDateString()])
+            ->where('status', 'active')
+            ->whereNotNull('id_practitioner')->whereNotNull('id_healthcare_service')
+            ->get()
+            ->filter(fn ($j) => $j->practitioner?->status === 'active' && $j->healthcareService?->status === 'active');
 
-        if ($template->isEmpty()) {
-            $this->warn('Belum ada template di tabel jadwal_praktik (atau dokter/layanan tidak aktif). Tidak ada jadwal dibuat.');
+        $pola = $contoh->unique(fn ($j) => implode('|', [
+            $j->id_practitioner, $j->id_healthcare_service, $j->id_location,
+            Carbon::parse($j->tanggal)->dayOfWeekIso, substr($j->waktu_mulai, 0, 5), substr($j->waktu_selesai, 0, 5),
+        ]));
 
-            return self::SUCCESS;
-        }
-
+        $baru = 0;
         for ($i = 0; $i < $hari; $i++) {
-            $tanggal = Carbon::today()->addDays($i);
-
-            foreach ($template->where('hari', $tanggal->dayOfWeekIso) as $t) {
-                $dokter = $t->practitioner;
-                $layanan = $t->healthcareService;
-                $idLokasi = $t->id_location ?? $layanan->id_location;
-                $mulaiJam = substr($t->waktu_mulai, 0, 5);
-                $selesaiJam = substr($t->waktu_selesai, 0, 5);
-
-                DB::transaction(function () use ($t, $tanggal, $dokter, $layanan, $idLokasi, $mulaiJam, $selesaiJam, &$dibuat) {
-                    $jadwal = Schedule::firstOrCreate(
-                        [
-                            'id_practitioner' => $dokter->id_practitioner,
-                            'tanggal' => $tanggal->toDateString(),
-                            'waktu_mulai' => $mulaiJam.':00',
-                        ],
-                        [
-                            'id_location' => $idLokasi,
-                            'id_healthcare_service' => $layanan->id_healthcare_service,
-                            'waktu_selesai' => $selesaiJam.':00',
-                            'status' => 'aktif',
-                        ]
-                    );
-
-                    if (! $jadwal->wasRecentlyCreated) {
-                        return;
-                    }
-
-                    $dibuat++;
-                    $mulai = Carbon::parse($tanggal->toDateString().' '.$mulaiJam);
-                    $akhir = Carbon::parse($tanggal->toDateString().' '.$selesaiJam);
-
-                    while ($mulai->lt($akhir)) {
-                        $selesai = $mulai->copy()->addMinutes($t->durasi_menit);
-                        if ($selesai->gt($akhir)) {
-                            break;
-                        }
-                        Slot::create([
-                            'id_jadwal' => $jadwal->id_jadwal,
-                            'waktu_mulai' => $mulai,
-                            'waktu_selesai' => $selesai,
-                            'status' => 'tersedia',
-                            'kuota' => $t->kuota_per_slot,
-                        ]);
-                        $mulai = $selesai;
-                    }
-                });
+            $tanggal = $hariIni->copy()->addDays($i);
+            foreach ($pola as $j) {
+                if (Carbon::parse($j->tanggal)->dayOfWeekIso !== $tanggal->dayOfWeekIso) {
+                    continue;
+                }
+                $ada = Schedule::where('id_practitioner', $j->id_practitioner)
+                    ->where('tanggal', $tanggal->toDateString())
+                    ->where('waktu_mulai', $j->waktu_mulai)->exists();
+                if ($ada) {
+                    continue;
+                }
+                Schedule::create([
+                    'id_practitioner' => $j->id_practitioner,
+                    'id_location' => $j->id_location,
+                    'id_healthcare_service' => $j->id_healthcare_service,
+                    'tanggal' => $tanggal->toDateString(),
+                    'waktu_mulai' => $j->waktu_mulai,
+                    'waktu_selesai' => $j->waktu_selesai,
+                    'status' => 'active',
+                ]);
+                $baru++;
             }
         }
 
-        $this->info("Jadwal baru dibuat: {$dibuat}.");
+        // Slot untuk setiap jadwal aktif yang belum punya slot (termasuk jadwal yang Anda isi manual).
+        $slotBaru = 0;
+        $kosong = Schedule::where('status', 'active')
+            ->whereBetween('tanggal', [$hariIni->toDateString(), $akhir->toDateString()])
+            ->whereDoesntHave('slots')->get();
+        foreach ($kosong as $jadwal) {
+            $slotBaru += DB::transaction(fn () => $this->buatSlot($jadwal));
+        }
+
+        if ($contoh->isEmpty() && $kosong->isEmpty()) {
+            $this->warn('Belum ada baris aktif di tabel schedule (4 minggu terakhir sampai ke depan). Isi tabel schedule dulu.');
+        }
+        $this->info("Jadwal baru: {$baru}. Slot baru: {$slotBaru}.");
 
         return self::SUCCESS;
+    }
+
+    private function buatSlot(Schedule $jadwal): int
+    {
+        $durasi = (int) config('salina.durasi_slot_menit');
+        $mulai = Carbon::parse($jadwal->tanggal.' '.$jadwal->waktu_mulai);
+        $akhir = Carbon::parse($jadwal->tanggal.' '.$jadwal->waktu_selesai);
+        $n = 0;
+        while ($mulai->copy()->addMinutes($durasi)->lte($akhir)) {
+            $selesai = $mulai->copy()->addMinutes($durasi);
+            Slot::create(['id_jadwal' => $jadwal->id_jadwal, 'waktu_mulai' => $mulai, 'waktu_selesai' => $selesai, 'status' => 'free']);
+            $mulai = $selesai;
+            $n++;
+        }
+
+        return $n;
     }
 }

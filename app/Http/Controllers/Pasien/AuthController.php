@@ -34,7 +34,7 @@ class AuthController extends Controller
             : Patient::where('nomor_rekam_medis', $kunci)->first();
 
         // Pesan sama untuk semua kegagalan (hindari menebak nomor rekam medis).
-        if (! $pasien || $pasien->status !== 'aktif' || $pasien->tanggal_lahir !== $d['tanggal_lahir']) {
+        if (! $pasien || $pasien->status !== 'active' || $pasien->tanggal_lahir !== $d['tanggal_lahir']) {
             throw new BisnisException('Nomor RM / kode pendaftaran atau tanggal lahir tidak cocok.', 401, 'KREDENSIAL_SALAH');
         }
 

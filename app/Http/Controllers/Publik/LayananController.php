@@ -16,10 +16,10 @@ class LayananController extends Controller
     {
         $hariIni = now()->toDateString();
 
-        $data = HealthcareService::where('status', 'aktif')->orderBy('id_healthcare_service')->get()
+        $data = HealthcareService::where('status', 'active')->orderBy('id_healthcare_service')->get()
             ->map(function (HealthcareService $s) use ($hariIni) {
                 $q = Schedule::where('id_healthcare_service', $s->id_healthcare_service)
-                    ->where('status', 'aktif')->where('tanggal', $hariIni);
+                    ->where('status', 'active')->where('tanggal', $hariIni);
                 $mulai = (clone $q)->min('waktu_mulai');
                 $selesai = (clone $q)->max('waktu_selesai');
 
@@ -28,7 +28,7 @@ class LayananController extends Controller
                     'nama' => $s->nama_layanan,
                     'kategori' => $s->kategori,
                     'deskripsi' => $s->deskripsi,
-                    'kode_antrian' => $s->prefix_antrian,
+                    'kode_antrian' => $s->kode_antrian,
                     'jam_hari_ini' => $mulai ? ['mulai' => substr($mulai, 0, 5), 'selesai' => substr($selesai, 0, 5)] : null,
                 ];
             });
@@ -71,7 +71,7 @@ class LayananController extends Controller
         $data = Schedule::query()
             ->with(['practitioner.role', 'location'])
             ->where('id_healthcare_service', $layanan->id_healthcare_service)
-            ->where('status', 'aktif')->where('tanggal', $tanggal)
+            ->where('status', 'active')->where('tanggal', $tanggal)
             ->orderBy('waktu_mulai')->get()
             ->map(function (Schedule $j) {
                 $slotTersedia = Slot::bisaDipesan()->where('slot.id_jadwal', $j->id_jadwal)->count();
@@ -100,7 +100,7 @@ class LayananController extends Controller
         $data = $jadwal->slots()->orderBy('waktu_mulai')->get()->map(function (Slot $s) use ($jadwal) {
             $sisa = $s->sisaKuota();
             $lewat = $s->waktu_selesai->lte(now());
-            $bisa = ! $lewat && $s->status !== 'tutup' && $sisa > 0 && $jadwal->status === 'aktif';
+            $bisa = ! $lewat && $sisa > 0 && $jadwal->status === 'active';
 
             return [
                 'id_slot' => $s->id_slot,
@@ -108,7 +108,7 @@ class LayananController extends Controller
                 'selesai' => $s->waktu_selesai->format('H:i'),
                 'sisa_kuota' => $sisa,
                 'bisa_dipilih' => $bisa,
-                'keterangan' => $lewat ? 'Sudah lewat' : ($sisa <= 0 ? 'Kuota penuh' : "{$sisa} kuota tersedia"),
+                'keterangan' => $lewat ? 'Sudah lewat' : ($sisa <= 0 ? 'Sudah terisi' : 'Tersedia'),
             ];
         });
 

@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Resepsionis;
 use App\Exceptions\BisnisException;
 use App\Http\Controllers\Controller;
 use App\Models\Patient;
-use App\Models\PermintaanPerubahanData;
+use App\Models\Task;
 use App\Services\PasienService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,7 +13,7 @@ use Illuminate\Validation\Rule;
 
 class PasienController extends Controller
 {
-    public function __construct(private PasienService $service)
+    public function __construct(private PasienService $service, private \App\Services\NomorService $nomor)
     {
     }
 
@@ -31,7 +31,7 @@ class PasienController extends Controller
                 ->where('nama_lengkap', 'like', '%'.addcslashes($v, '%_\\').'%')
                 ->orWhere('nomor_rekam_medis', $v)
                 ->orWhere('nik', $v)))
-            ->when($d['jenis_kelamin'] ?? null, fn ($q, $v) => $q->where('jenis_kelamin', $v))
+            ->when($d['jenis_kelamin'] ?? null, fn ($q, $v) => $q->where('jenis_kelamin', $v === 'laki-laki' ? 'male' : 'female'))
             ->orderBy('nama_lengkap')
             ->paginate($d['per_page'] ?? 20)->withQueryString();
 
@@ -59,8 +59,9 @@ class PasienController extends Controller
                 'status_antrian' => $p->antrian?->status_antrian->toArray(),
             ]);
 
-        $perubahan = $pasien->permintaanPerubahan()->where('status', 'menunggu')
-            ->orderBy('created_at')->get(['id_permintaan', 'pesan', 'created_at']);
+        $perubahan = Task::where('id_pasien', $pasien->id_pasien)->where('nama_tugas', Task::PERUBAHAN_DATA)
+            ->where('status', 'requested')->orderBy('created_at')->get()
+            ->map(fn ($t) => ['id_permintaan' => $t->id_task, 'pesan' => $t->deskripsi, 'created_at' => $t->created_at])->values();
 
         return response()->json(['data' => $this->ringkas($pasien) + [
             'email' => $pasien->email,
@@ -76,7 +77,7 @@ class PasienController extends Controller
     {
         $d = $request->merge($this->normalisasi($request->only('nomor_telepon')))->validate($this->aturan());
 
-        $pasien = DB::transaction(fn () => $this->service->buat($d));
+        $pasien = $this->nomor->serial(fn () => DB::transaction(fn () => $this->service->buat($d)));
 
         return response()->json(['message' => 'Data pasien ditambahkan.', 'data' => $this->show($pasien)->getData(true)['data']], 201);
     }
@@ -93,16 +94,17 @@ class PasienController extends Controller
     }
 
     /** Tandai pengajuan perubahan data dari pasien sudah ditindaklanjuti. */
-    public function selesaikanPermintaan(Request $request, PermintaanPerubahanData $permintaan)
+    public function selesaikanPermintaan(Request $request, Task $permintaan)
     {
-        if ($permintaan->status === 'selesai') {
+        abort_unless($permintaan->nama_tugas === Task::PERUBAHAN_DATA, 404);
+        if ($permintaan->status === 'completed') {
             throw new BisnisException('Pengajuan ini sudah ditandai selesai.', 409, 'SUDAH_SELESAI');
         }
 
         $permintaan->update([
-            'status' => 'selesai',
-            'diproses_oleh' => $request->user()->id_users_pegawai,
-            'diproses_pada' => now(),
+            'status' => 'completed',
+            'id_practitioner' => $request->user()->id_practitioner,
+            'tanggal_selesai' => now(),
         ]);
 
         return response()->json(['message' => 'Pengajuan ditandai selesai.']);
@@ -147,7 +149,7 @@ class PasienController extends Controller
             'nik_samar' => $p->nik_samar,
             'bpjs_samar' => $p->bpjs_samar,
             'punya_bpjs' => (bool) $p->nomor_bpjs,
-            'status' => $p->status,
+            'status' => $p->status === 'active' ? 'aktif' : 'nonaktif',
         ];
     }
 }

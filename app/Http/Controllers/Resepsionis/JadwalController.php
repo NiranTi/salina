@@ -17,8 +17,7 @@ class JadwalController extends Controller
         $tanggal = $d['tanggal'] ?? now()->toDateString();
 
         $jadwal = Schedule::with(['practitioner', 'healthcareService', 'location'])
-            ->withSum('slots as kuota_total', 'kuota')
-            ->withCount('slots')
+            ->withCount(['slots', 'slots as slots_buka_count' => fn ($q) => $q->whereNotIn('status', ['busy-unavailable', 'entered-in-error'])])
             ->where('tanggal', $tanggal)->orderBy('waktu_mulai')->get();
 
         $terpakai = DB::table('appointment')
@@ -36,12 +35,12 @@ class JadwalController extends Controller
                 'dokter' => $j->practitioner->nama_lengkap,
                 'id_layanan' => $j->healthcareService->id_healthcare_service,
                 'layanan' => $j->healthcareService->nama_layanan,
-                'kode_antrian' => $j->healthcareService->prefix_antrian,
+                'kode_antrian' => $j->healthcareService->kode_antrian,
                 'lokasi' => $j->location->nama_lokasi,
                 'jam_praktik' => ['mulai' => substr($j->waktu_mulai, 0, 5), 'selesai' => substr($j->waktu_selesai, 0, 5)],
                 'status' => $j->status,
                 'jumlah_slot' => $j->slots_count,
-                'kuota_total' => (int) $j->kuota_total,
+                'kuota_total' => (int) $j->slots_buka_count,
                 'kuota_terpakai' => (int) ($terpakai[$j->id_jadwal] ?? 0),
             ])->values(),
         ]]);
@@ -69,7 +68,7 @@ class JadwalController extends Controller
                 'id_slot' => $s->id_slot,
                 'mulai' => $s->waktu_mulai->format('H:i'),
                 'selesai' => $s->waktu_selesai->format('H:i'),
-                'kuota' => (int) $s->kuota,
+                'kuota' => 1,
                 'terpakai' => $daftar->count(),
                 'status' => $s->status,
                 'pendaftar' => $daftar->map(fn ($r) => trim($r->nama_depan.' · '.$r->kode_antrian, ' ·'))->values(),

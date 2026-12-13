@@ -25,7 +25,7 @@ class ResepsionisTest extends SalinaTestCase
         $this->postJson('/api/pegawai/login', ['nama_pengguna' => 'nadia', 'password' => 'salah'])
             ->assertStatus(401)->assertJsonPath('kode', 'KREDENSIAL_SALAH');
 
-        $token = $this->postJson('/api/pegawai/login', ['nama_pengguna' => 'nadia', 'password' => 'password'])
+        $token = $this->postJson('/api/pegawai/login', ['nama_pengguna' => 'nadia', 'password' => \Tests\Support\DataUji::SANDI])
             ->assertOk()->json('token');
 
         $this->withToken($token)->getJson('/api/pegawai/me')->assertOk()->assertJsonPath('data.nama_pengguna', 'nadia');
@@ -34,8 +34,7 @@ class ResepsionisTest extends SalinaTestCase
 
     public function test_izin_dicek_per_endpoint(): void
     {
-        $user = $this->loginResepsionis();
-        $user->izin()->where('kode_permission', 'antrian.kelola')->delete();
+        $this->loginTerbatas('antrian.lihat');
         $antrian = $this->daftarkan();
 
         $this->postJson("/api/resepsionis/antrian/{$antrian->id_antrian}/panggil")->assertForbidden();
@@ -105,7 +104,7 @@ class ResepsionisTest extends SalinaTestCase
         $this->patchJson($url, ['status' => 'dibatalkan', 'konfirmasi' => true, 'alasan' => 'Pasien pulang'])->assertOk();
 
         $this->assertDatabaseHas('pendaftaran', ['id_pendaftaran' => $antrian->id_pendaftaran, 'status_pendaftaran' => 'dibatalkan']);
-        $this->assertSame($slot->kuota, $slot->fresh()->sisaKuota());
+        $this->assertSame(1, $slot->fresh()->sisaKuota());
     }
 
     public function test_lewati_menunda_giliran_tanpa_membatalkan(): void

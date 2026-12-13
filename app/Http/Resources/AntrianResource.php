@@ -19,7 +19,7 @@ class AntrianResource extends JsonResource
             'nomor_urut' => $a->nomor_urut,
             'tanggal_antrian' => $a->tanggal_antrian,
             'status_antrian' => $a->status_antrian->toArray(),
-            'dilewati' => $a->dilewati_pada !== null && $a->status_antrian->value === 'menunggu',
+            'dilewati' => $a->status_antrian === \App\Support\StatusAntrian::Dilewati,
             'id_pendaftaran' => $p->id_pendaftaran,
             'kode_pendaftaran' => $p->kode_pendaftaran,
             'status_pendaftaran' => $p->status_pendaftaran->toArray(),

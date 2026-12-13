@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class Appointment extends Model
 {
     /** Status yang masih memakai kuota slot. */
-    const AKTIF = ['booked', 'arrived', 'fulfilled'];
+    const AKTIF = ['pending', 'booked', 'arrived', 'fulfilled'];
 
     const UPDATED_AT = null;
 

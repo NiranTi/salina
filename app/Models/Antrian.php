@@ -23,7 +23,6 @@ class Antrian extends Model
         'status_antrian' => StatusAntrian::class,
         'waktu_ambil' => 'datetime',
         'waktu_selesai' => 'datetime',
-        'dilewati_pada' => 'datetime',
     ];
 
     public function pendaftaran()

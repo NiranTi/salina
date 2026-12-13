@@ -2,26 +2,42 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Laravel\Sanctum\HasApiTokens;
 
-/** Pasien juga bisa masuk ke Ruang Pasien (token Sanctum), karena itu turunan Authenticatable. */
+/** Pasien juga bisa masuk ke Ruang Pasien (token Sanctum). BPJS disimpan di tabel coverage. */
 class Patient extends Authenticatable
 {
     use HasApiTokens;
+
+    protected $table = 'patient';
+    protected $primaryKey = 'id_pasien';
+    protected $guarded = [];
+    protected $with = ['coverageBpjs'];
 
     public function getRememberTokenName(): string
     {
         return '';
     }
 
-    protected $table = 'patient';
-    protected $primaryKey = 'id_pasien';
-    protected $guarded = [];
-
-    public function permintaanPerubahan()
+    /** Database: male/female. Aplikasi/API: laki-laki/perempuan. */
+    protected function jenisKelamin(): Attribute
     {
-        return $this->hasMany(PermintaanPerubahanData::class, 'id_pasien', 'id_pasien');
+        return Attribute::make(
+            get: fn ($v) => ['male' => 'laki-laki', 'female' => 'perempuan'][$v] ?? $v,
+            set: fn ($v) => ['laki-laki' => 'male', 'perempuan' => 'female'][$v] ?? $v,
+        );
+    }
+
+    public function coverageBpjs()
+    {
+        return $this->hasOne(Coverage::class, 'id_pasien', 'id_pasien')->where('jenis_coverage', Coverage::BPJS);
+    }
+
+    public function getNomorBpjsAttribute(): ?string
+    {
+        return $this->coverageBpjs?->nomor_peserta ?: null;
     }
 
     public function getUsiaAttribute(): int
@@ -40,7 +56,6 @@ class Patient extends Authenticatable
         return $this->nik ? substr($this->nik, 0, 4).' •••• •••• '.substr($this->nik, -4) : null;
     }
 
-    /** 0812 •••• 7890 */
     public function getNomorTeleponSamarAttribute(): ?string
     {
         $t = $this->nomor_telepon;
@@ -48,9 +63,10 @@ class Patient extends Authenticatable
         return $t && strlen($t) > 8 ? substr($t, 0, 4).' •••• '.substr($t, -4) : null;
     }
 
-    /** 0001 •••• ••218 */
     public function getBpjsSamarAttribute(): ?string
     {
-        return $this->nomor_bpjs ? substr($this->nomor_bpjs, 0, 4).' •••• ••'.substr($this->nomor_bpjs, -3) : null;
+        $n = $this->nomor_bpjs;
+
+        return $n ? substr($n, 0, 4).' •••• ••'.substr($n, -3) : null;
     }
 }

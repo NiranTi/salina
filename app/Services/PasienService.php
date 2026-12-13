@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Coverage;
 use App\Models\Patient;
 
 class PasienService
@@ -10,18 +11,15 @@ class PasienService
     {
     }
 
-    /** Membuat pasien baru + nomor rekam medis berikutnya. Panggil di dalam transaksi. */
+    /** Membuat pasien baru + nomor rekam medis berikutnya (+ coverage BPJS bila ada). Panggil di dalam nomor->serial(). */
     public function buat(array $p): Patient
     {
         $nama = trim(preg_replace('/\s+/', ' ', $p['nama_lengkap']));
         $bagian = explode(' ', $nama, 2);
 
-        do {
-            $rm = 'RM-'.str_pad($this->nomor->berikut('rekam_medis'), 6, '0', STR_PAD_LEFT);
-        } while (Patient::where('nomor_rekam_medis', $rm)->exists());
-
-        return Patient::create([
-            'nomor_rekam_medis' => $rm,
+        $pasien = Patient::create([
+            'nomor_rekam_medis' => $this->nomor->rekamMedis(),
+            'nik' => $p['nik'] ?? null,
             'nama_depan' => $bagian[0],
             'nama_belakang' => $bagian[1] ?? null,
             'nama_lengkap' => $nama,
@@ -30,10 +28,12 @@ class PasienService
             'nomor_telepon' => $p['nomor_telepon'],
             'email' => $p['email'] ?? null,
             'alamat' => $p['alamat'] ?? null,
-            'nik' => $p['nik'] ?? null,
-            'nomor_bpjs' => $p['nomor_bpjs'] ?? null,
-            'status' => 'aktif',
+            'status' => 'active',
         ]);
+
+        $this->simpanBpjs($pasien, $p['nomor_bpjs'] ?? null);
+
+        return $pasien->refresh();
     }
 
     /** Memperbarui data pasien; kolom yang tidak dikirim tetap. Nama dipecah ulang bila berubah. */
@@ -49,10 +49,25 @@ class PasienService
 
         $pasien->fill(array_intersect_key($p, array_flip([
             'nama_lengkap', 'nama_depan', 'nama_belakang', 'jenis_kelamin', 'tanggal_lahir', 'nomor_telepon',
-            'email', 'alamat', 'nik', 'nomor_bpjs',
+            'email', 'alamat', 'nik',
         ])))->save();
 
+        if (! empty($p['nomor_bpjs'])) {
+            $this->simpanBpjs($pasien, $p['nomor_bpjs']);
+        }
+
         return $pasien->refresh();
+    }
+
+    private function simpanBpjs(Patient $pasien, ?string $nomor): void
+    {
+        if (! $nomor) {
+            return;
+        }
+        Coverage::updateOrCreate(
+            ['id_pasien' => $pasien->id_pasien, 'jenis_coverage' => Coverage::BPJS],
+            ['nomor_peserta' => $nomor, 'nama_penjamin' => 'BPJS Kesehatan', 'status' => 'aktif']
+        );
     }
 
     /** Ringkasan identitas yang aman dikirim ke pasien itu sendiri. */

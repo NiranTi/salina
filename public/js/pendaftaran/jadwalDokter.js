@@ -28,7 +28,7 @@ async function muatTanggal(layananId) {
 
 async function muatDokter() {
   const layananId = Pendaftaran.ambil().layanan_id;
-  document.getElementById('daftarDokter').innerHTML = '<p class="text-isi text-muted">Memuat dokter…</p>';
+  document.getElementById('daftarDokter').innerHTML = '<p class="text-isi text-muted">' + Ui.memuat('Memuat dokter…') + '</p>';
   dokters = (await Api.get('/layanan/' + layananId + '/dokter', { tanggal: pilihan.tanggal })).data;
   const tersimpan = Pendaftaran.ambil();
   const cocok = function (id) { return dokters.find(function (d) { return d.id_jadwal === id && d.tersedia; }); };
@@ -39,7 +39,7 @@ async function muatJam() {
   pilihan.id_slot = null;
   jams = [];
   if (!pilihan.id_jadwal) return;
-  document.getElementById('daftarJam').innerHTML = '<p class="text-isi text-muted col-span-full">Memuat jam kunjungan…</p>';
+  document.getElementById('daftarJam').innerHTML = '<p class="text-isi text-muted col-span-full">' + Ui.memuat('Memuat jam kunjungan…') + '</p>';
   jams = (await Api.get('/jadwal/' + pilihan.id_jadwal + '/slot')).data;
   const tersimpan = Pendaftaran.ambil();
   const bisa = function (id) { return jams.find(function (s) { return s.id_slot === id && s.bisa_dipilih; }); };

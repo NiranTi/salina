@@ -65,7 +65,11 @@ return [
     |
     */
 
-    'timezone' => env('APP_TIMEZONE', 'Asia/Jakarta'),
+    'timezone' => (function () {
+        // Bersihkan tanda kutip/backtick/spasi yang tak sengaja ikut tersalin ke variabel Railway
+        $tz = trim((string) env('APP_TIMEZONE', 'Asia/Jakarta'), " \t\n\r\0\x0B`'\"");
+        return in_array($tz, timezone_identifiers_list(), true) ? $tz : 'Asia/Jakarta';
+    })(),
 
     /*
     |--------------------------------------------------------------------------

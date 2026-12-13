@@ -17,7 +17,7 @@ class DashboardController extends Controller
         $d = $request->validate(['tanggal' => ['nullable', 'date_format:Y-m-d']]);
         $tanggal = $d['tanggal'] ?? now()->toDateString();
 
-        $kosong = array_fill_keys(StatusAntrian::nilai(), 0);
+        $kosong = array_fill_keys(StatusAntrian::nilaiApi(), 0);
 
         $baris = DB::table('antrian')
             ->join('schedule', 'schedule.id_jadwal', '=', 'antrian.id_jadwal')
@@ -29,16 +29,16 @@ class DashboardController extends Controller
         $aktif = Antrian::query()
             ->with('jadwal')
             ->where('tanggal_antrian', $tanggal)
-            ->whereIn('status_antrian', [StatusAntrian::Dipanggil->value, StatusAntrian::SedangDiperiksa->value])
+            ->whereIn('status_antrian', [StatusAntrian::Dipanggil->value, StatusAntrian::Dilayani->value])
             ->orderBy('nomor_urut')->get();
 
         $ringkasan = $kosong;
         $perPoli = [];
-        foreach (HealthcareService::where('status', 'aktif')->orderBy('id_healthcare_service')->get() as $s) {
+        foreach (HealthcareService::where('status', 'active')->orderBy('id_healthcare_service')->get() as $s) {
             $perPoli[$s->id_healthcare_service] = [
                 'id_layanan' => $s->id_healthcare_service,
                 'nama' => $s->nama_layanan,
-                'kode_antrian' => $s->prefix_antrian,
+                'kode_antrian' => $s->kode_antrian,
                 'total' => 0,
                 'per_status' => $kosong,
                 'dipanggil' => [],
@@ -47,9 +47,10 @@ class DashboardController extends Controller
         }
 
         foreach ($baris as $r) {
-            $ringkasan[$r->status] += (int) $r->jumlah;
+            $kunci = StatusAntrian::from($r->status)->api();
+            $ringkasan[$kunci] += (int) $r->jumlah;
             if (isset($perPoli[$r->id_layanan])) {
-                $perPoli[$r->id_layanan]['per_status'][$r->status] = (int) $r->jumlah;
+                $perPoli[$r->id_layanan]['per_status'][$kunci] += (int) $r->jumlah;
                 $perPoli[$r->id_layanan]['total'] += (int) $r->jumlah;
             }
         }

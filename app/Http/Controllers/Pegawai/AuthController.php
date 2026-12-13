@@ -23,7 +23,7 @@ class AuthController extends Controller
         if (! $user || ! Hash::check($d['password'], $user->password_hash)) {
             throw new BisnisException('Nama pengguna atau kata sandi salah.', 401, 'KREDENSIAL_SALAH');
         }
-        if ($user->status_akun !== 'aktif') {
+        if (! $user->aktif()) {
             throw new BisnisException('Akun tidak aktif. Hubungi administrator.', 403, 'AKUN_TIDAK_AKTIF');
         }
 
@@ -53,7 +53,7 @@ class AuthController extends Controller
             'nama_pengguna' => $u->nama_pengguna,
             'email' => $u->email,
             'jabatan' => $u->jabatan,
-            'izin' => $u->jabatan === 'admin' ? ['*'] : $u->izin()->pluck('kode_permission')->all(),
+            'izin' => $u->aksesPenuh() ? ['*'] : $u->izin()->pluck('kode_permission')->all(),
         ];
     }
 }

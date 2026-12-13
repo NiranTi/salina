@@ -6,6 +6,7 @@ use App\Models\Slot;
 use App\Models\UserPegawai;
 use Carbon\Carbon;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -20,6 +21,7 @@ abstract class SalinaTestCase extends TestCase
         // Senin 7 Des 2026 pukul 08.00: semua jadwal hari ini masih ke depan.
         Carbon::setTestNow(Carbon::create(2026, 12, 7, 8, 0, 0));
         $this->seed(DatabaseSeeder::class);
+        $this->seed(DemoSeeder::class); // data contoh khusus pengujian
     }
 
     protected function tearDown(): void

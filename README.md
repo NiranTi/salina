@@ -20,7 +20,7 @@ Prasyarat: **PHP 8.2+** dan **Composer** terpasang dan ada di PATH (cek: `php -v
 2. Klik dua kali **`jalankan-lokal.bat`**. Skrip ini membuat `.env`, database SQLite lokal, menginstal paket, migrasi + data awal, lalu menyalakan server.
 3. Buka <http://localhost:8000>.
 
-Akun lokal: resepsionis `nadia` / `password`. Pasien contoh: `RM-004218` + tanggal lahir `1997-05-14`.
+Akun lokal: resepsionis `nadia` / `password`. Skrip ini juga memuat **data contoh** (poli, dokter, pasien `RM-004218` + tanggal lahir `1997-05-14`) dari `DemoSeeder` agar bisa dicoba; data itu tidak pernah dimuat saat deploy.
 
 ---
 
@@ -30,7 +30,9 @@ Ya. Struktur tabel ada di `database/migrations/` dan data awal (poli, dokter, ru
 
 **Penting:** database MySQL di Railway harus **kosong** pada deploy pertama. Jika Anda sempat membuat tabel manual atau sempat menjalankan versi migrasi lama yang gagal di tengah jalan, hapus semua tabelnya dulu (Railway → service MySQL → tab *Data*), karena migrasi tidak bisa menimpa tabel yang sudah ada.
 
-Jadwal dokter dibuat otomatis 14 hari ke depan saat aplikasi menyala dan diperbarui tiap malam pukul 00.05 WIB (scheduler dijalankan oleh `docker/start.sh`). Template jadwal ada di `config/salina.php`.
+**Tidak ada data klinik yang di-hardcode.** Poli, dokter, ruangan, dan jadwal dibaca dari tabel `healthcare_service`, `practitioner`, `practitioner_role`, `location`, dan `jadwal_praktik` (jadwal mingguan). Seeder hanya membuat akun petugas dan hak aksesnya.
+
+Mengisi data klinik: buka `database/isi-data-klinik.sql`, ganti nilai `ISI_...` dengan data asli, lalu jalankan di Railway (service MySQL, tab *Data*, *Query*). Jadwal dan slot 14 hari ke depan dibuat otomatis dari tabel `jadwal_praktik` saat aplikasi menyala dan tiap malam pukul 00.05 WIB (scheduler di `docker/start.sh`). Mengubah jam/kuota/hari praktik cukup dengan mengubah baris di `jadwal_praktik`; berlaku untuk hari-hari yang belum dibuat jadwalnya.
 
 ---
 
@@ -61,7 +63,6 @@ git push
 | `DB_CONNECTION` | `mysql` |
 | `DB_URL` | `${{MySQL.MYSQL_URL}}` |
 | `SEED_PASSWORD` | kata sandi awal akun `nadia` dan `admin` (pilih yang kuat) |
-| `SEED_DEMO_PASIEN` | `false` |
 
 Catatan `DB_URL`: `MySQL` harus sama persis dengan nama service database Anda. Jika berbeda, ketik `${{` lalu pilih dari daftar otomatis. Alternatif: `DB_HOST=${{MySQL.MYSQLHOST}}`, `DB_PORT=${{MySQL.MYSQLPORT}}`, `DB_DATABASE=${{MySQL.MYSQLDATABASE}}`, `DB_USERNAME=${{MySQL.MYSQLUSER}}`, `DB_PASSWORD=${{MySQL.MYSQLPASSWORD}}`.
 

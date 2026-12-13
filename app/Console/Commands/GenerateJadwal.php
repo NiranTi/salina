@@ -2,9 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Models\HealthcareService;
-use App\Models\Location;
-use App\Models\Practitioner;
+use App\Models\JadwalPraktik;
 use App\Models\Schedule;
 use App\Models\Slot;
 use Carbon\Carbon;
@@ -14,40 +12,44 @@ use Illuminate\Support\Facades\DB;
 class GenerateJadwal extends Command
 {
     protected $signature = 'salina:generate-jadwal {--hari=14 : Jumlah hari ke depan (termasuk hari ini)}';
-    protected $description = 'Membuat jadwal dokter dan slot kunjungan dari config/salina.php (idempoten).';
+    protected $description = 'Membuat jadwal dokter dan slot kunjungan dari tabel jadwal_praktik (idempoten).';
 
     public function handle(): int
     {
         $hari = max(1, (int) $this->option('hari'));
         $dibuat = 0;
 
+        $template = JadwalPraktik::with(['practitioner', 'healthcareService'])
+            ->where('status', 'aktif')->get()
+            ->filter(fn ($t) => $t->practitioner?->status === 'aktif' && $t->healthcareService?->status === 'aktif');
+
+        if ($template->isEmpty()) {
+            $this->warn('Belum ada template di tabel jadwal_praktik (atau dokter/layanan tidak aktif). Tidak ada jadwal dibuat.');
+
+            return self::SUCCESS;
+        }
+
         for ($i = 0; $i < $hari; $i++) {
             $tanggal = Carbon::today()->addDays($i);
 
-            foreach (config('salina.template_jadwal') as $t) {
-                if (! in_array($tanggal->dayOfWeekIso, $t['hari'], true)) {
-                    continue;
-                }
+            foreach ($template->where('hari', $tanggal->dayOfWeekIso) as $t) {
+                $dokter = $t->practitioner;
+                $layanan = $t->healthcareService;
+                $idLokasi = $t->id_location ?? $layanan->id_location;
+                $mulaiJam = substr($t->waktu_mulai, 0, 5);
+                $selesaiJam = substr($t->waktu_selesai, 0, 5);
 
-                $dokter = Practitioner::where('nama_lengkap', $t['dokter'])->first();
-                $layanan = HealthcareService::where('nama_layanan', $t['layanan'])->first();
-                $lokasi = Location::where('nama_lokasi', $t['lokasi'])->first();
-                if (! $dokter || ! $layanan || ! $lokasi) {
-                    $this->warn("Lewati {$t['dokter']} / {$t['layanan']}: data master belum ada (jalankan db:seed).");
-                    continue;
-                }
-
-                DB::transaction(function () use ($t, $tanggal, $dokter, $layanan, $lokasi, &$dibuat) {
+                DB::transaction(function () use ($t, $tanggal, $dokter, $layanan, $idLokasi, $mulaiJam, $selesaiJam, &$dibuat) {
                     $jadwal = Schedule::firstOrCreate(
                         [
                             'id_practitioner' => $dokter->id_practitioner,
                             'tanggal' => $tanggal->toDateString(),
-                            'waktu_mulai' => $t['mulai'].':00',
+                            'waktu_mulai' => $mulaiJam.':00',
                         ],
                         [
-                            'id_location' => $lokasi->id_location,
+                            'id_location' => $idLokasi,
                             'id_healthcare_service' => $layanan->id_healthcare_service,
-                            'waktu_selesai' => $t['selesai'].':00',
+                            'waktu_selesai' => $selesaiJam.':00',
                             'status' => 'aktif',
                         ]
                     );
@@ -57,11 +59,11 @@ class GenerateJadwal extends Command
                     }
 
                     $dibuat++;
-                    $mulai = Carbon::parse($tanggal->toDateString().' '.$t['mulai']);
-                    $akhir = Carbon::parse($tanggal->toDateString().' '.$t['selesai']);
+                    $mulai = Carbon::parse($tanggal->toDateString().' '.$mulaiJam);
+                    $akhir = Carbon::parse($tanggal->toDateString().' '.$selesaiJam);
 
                     while ($mulai->lt($akhir)) {
-                        $selesai = $mulai->copy()->addMinutes($t['durasi']);
+                        $selesai = $mulai->copy()->addMinutes($t->durasi_menit);
                         if ($selesai->gt($akhir)) {
                             break;
                         }
@@ -70,7 +72,7 @@ class GenerateJadwal extends Command
                             'waktu_mulai' => $mulai,
                             'waktu_selesai' => $selesai,
                             'status' => 'tersedia',
-                            'kuota' => $t['kuota'] ?? config('salina.kuota_default'),
+                            'kuota' => $t->kuota_per_slot,
                         ]);
                         $mulai = $selesai;
                     }

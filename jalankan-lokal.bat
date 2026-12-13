@@ -17,6 +17,7 @@ if errorlevel 1 (
 )
 
 php artisan migrate --seed --force
+php artisan db:seed --class=DemoSeeder --force
 if errorlevel 1 goto gagal
 php artisan salina:generate-jadwal --hari=14
 

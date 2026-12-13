@@ -11,6 +11,7 @@ php artisan config:clear
 php artisan migrate --force
 # Buat jadwal 14 hari ke depan sekarang juga (selanjutnya otomatis tiap malam lewat scheduler)
 php artisan salina:generate-jadwal --hari=14 || true
+php artisan salina:cek-db || true
 php artisan config:cache
 php artisan route:cache
 

@@ -32,7 +32,8 @@ async function muatDokter() {
   dokters = (await Api.get('/layanan/' + layananId + '/dokter', { tanggal: pilihan.tanggal })).data;
   const tersimpan = Pendaftaran.ambil();
   const cocok = function (id) { return dokters.find(function (d) { return d.id_jadwal === id && d.tersedia; }); };
-  pilihan.id_jadwal = (cocok(tersimpan.id_jadwal) || dokters.find(function (d) { return d.tersedia; }) || {}).id_jadwal || null;
+// Tidak ada dokter terpilih otomatis; hanya pulihkan pilihan tersimpan (tombol Back) untuk tanggal yang sama.
+pilihan.id_jadwal = tersimpan.tanggal === pilihan.tanggal ? (cocok(tersimpan.id_jadwal) || {}).id_jadwal || null : null;
 }
 
 async function muatJam() {
@@ -43,7 +44,8 @@ async function muatJam() {
   jams = (await Api.get('/jadwal/' + pilihan.id_jadwal + '/slot')).data;
   const tersimpan = Pendaftaran.ambil();
   const bisa = function (id) { return jams.find(function (s) { return s.id_slot === id && s.bisa_dipilih; }); };
-  pilihan.id_slot = (bisa(tersimpan.id_slot) || jams.find(function (s) { return s.bisa_dipilih; }) || {}).id_slot || null;
+// Tidak ada jam terpilih otomatis; hanya pulihkan pilihan tersimpan (tombol Back).
+pilihan.id_slot = (bisa(tersimpan.id_slot) || {}).id_slot || null;
 }
 
 function render() {
@@ -173,10 +175,9 @@ document.addEventListener('layout:siap', async function () {
     e.preventDefault();
     const dokter = dokters.find(function (d) { return d.id_jadwal === pilihan.id_jadwal; });
     const slot = jams.find(function (s) { return s.id_slot === pilihan.id_slot; });
-    if (!dokter || !slot) {
-      tampilkanError('Pilih dokter, tanggal, dan jam kunjungan terlebih dahulu.');
-      return;
-    }
+    if (!dokter) { tampilkanError('Pilih dokter terlebih dahulu.'); return; }
+    if (!slot) { tampilkanError('Pilih jam kunjungan terlebih dahulu.'); return; }
+
     Pendaftaran.simpan({
       tanggal: pilihan.tanggal, id_jadwal: dokter.id_jadwal, dokter: dokter.dokter.nama, lokasi: dokter.lokasi,
       id_slot: slot.id_slot, jam: Fmt.jam(slot.mulai) + '–' + Fmt.jam(slot.selesai),

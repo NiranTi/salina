@@ -64,6 +64,11 @@ function siapkanPasienBaru(data) {
   $('formPasien').addEventListener('submit', function (e) {
     e.preventDefault();
     sembunyikanError();
+    const nama = $('namaLengkap').value.trim(), alamat = $('alamat').value.trim();
+    if (!nama) { tampilkanError('Nama lengkap wajib diisi (tidak boleh hanya spasi).'); $('namaLengkap').focus(); return; }
+    if (nama.length > 200) { tampilkanError('Nama lengkap maksimal 200 karakter.'); $('namaLengkap').focus(); return; }
+    if (!alamat) { tampilkanError('Alamat wajib diisi (tidak boleh hanya spasi).'); $('alamat').focus(); return; }
+    if (alamat.length > 500) { tampilkanError('Alamat maksimal 500 karakter.'); $('alamat').focus(); return; }
     if (!/^08[0-9]{8,12}$/.test(normalisasiWa($('whatsapp').value))) {
       tampilkanError('Format nomor WhatsApp tidak sesuai (contoh: 0812 3456 7890).');
       return;

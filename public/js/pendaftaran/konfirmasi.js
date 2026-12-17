@@ -62,7 +62,8 @@ document.addEventListener('layout:siap', function () {
 
     const tombol = e.target.querySelector('button[type="submit"]');
     tombol.disabled = true;
-    tombol.textContent = 'Memproses…';
+    tombol.innerHTML = Ui.memuat('Memproses…');
+    document.getElementById('infoProses').classList.remove('hidden');
     try {
       const res = await Api.post('/pendaftaran', bangunPayload(data));
       Pendaftaran.simpanTiket(Object.assign({}, res.data, { tanggal_lahir: data.tanggal_lahir }));
@@ -71,6 +72,7 @@ document.addEventListener('layout:siap', function () {
     } catch (err) {
       tombol.disabled = false;
       tombol.textContent = 'Daftar Sekarang';
+      document.getElementById('infoProses').classList.add('hidden');
       if (PESAN_JADWAL.indexOf(err.kode) >= 0) {
         tampilkanError(err.message, { href: 'pilihJadwalDokter.html', teks: 'Pilih jadwal lain' });
       } else if (err.kode === 'PASIEN_SUDAH_TERDAFTAR') {

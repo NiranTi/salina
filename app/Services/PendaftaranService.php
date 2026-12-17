@@ -192,7 +192,7 @@ class PendaftaranService
     {
         $pasien = Patient::where('nomor_rekam_medis', strtoupper(trim($nomorRm)))
             ->where('tanggal_lahir', $tanggalLahir)
-            ->where('status', 'active')
+            ->where(fn ($q) => $q->where('status', 'active')->orWhereNull('status'))
             ->first();
 
         if (! $pasien) {
